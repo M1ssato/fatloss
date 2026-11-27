@@ -170,9 +170,9 @@ body{margin:0;background:#0f1115;color:#e8eaed;font-family:-apple-system,"PingFa
     function cls(d) { return Math.abs(d) <= 20 ? 'ok' : (d > 0 ? 'over' : 'under'); }
     /* 缺口补齐建议：热量缺 / 脂肪缺，按花生酱 6.13 kcal·0.5 g 脂肪 每克，取更缺的那个 */
     var needK = Math.max(0, -dt), needF = Math.max(0, FAT_TARGET - T.f);
-    var pbG = Math.max(needK / 6.13, needF / 0.5);
+    var pbG = Math.round(Math.max(needK / 6.13, needF / 0.5));   /* 取整到整克，后面的热量也按整克算，避免显示不自洽 */
     var pbLine = pbG >= 1
-      ? '<div class="tot s"><span>补口（花生酱）</span><b class="under">' + Math.round(pbG) + ' g → +' +
+      ? '<div class="tot s"><span>补口（花生酱）</span><b class="under">' + pbG + ' g → +' +
         Math.round(pbG * 6.13) + ' kcal ｜ 脂肪 +' + r1(pbG * 0.5) + ' g</b></div>'
       : '';
     document.getElementById('bar').innerHTML =
