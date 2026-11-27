@@ -78,7 +78,7 @@ body{margin:0;background:#0f1115;color:#e8eaed;font-family:-apple-system,"PingFa
     { id:'m1', t:'07:30', n:'早饭',       train:true,  items:[['chicken100'],['nuts1'],['powder']] },
     { id:'m2', t:'11:00', n:'午饭（练前）', train:true,  items:[['rice',408],['chicken',175],['veg'],['egg']] },
     { id:'m3', t:'14:00', n:'练前',       train:false, items:[['banana']] },
-    { id:'m4', t:'16:00', n:'加餐',       train:true,  items:[['nuts1']] },
+    { id:'m4', t:'16:00', n:'加餐',       train:true,  items:[['nuts1'],['banana']] },
     { id:'m5', t:'18:00', n:'晚饭（练后）', train:true,  items:[['rice',408],['chicken',144],['veg'],['egg'],['pb',10]] }
   ];
 
@@ -182,38 +182,7 @@ body{margin:0;background:#0f1115;color:#e8eaed;font-family:-apple-system,"PingFa
       '<div class="tot s"><span>蛋白</span><b>' + T.p + ' g（' + (T.p / 90).toFixed(2) + '/kg）' + (T.p < 144 ? ' ⚠ 偏低' : '') + '</b></div>' +
       '<div class="tot s"><span>脂肪</span><b class="' + (Math.abs(T.f - FAT_TARGET) <= 4 ? 'ok' : (T.f > FAT_TARGET ? 'over' : 'under')) + '">' +
         T.f + ' g / ' + FAT_TARGET + ' g</b></div>' +
-      pbLine +
-      '<div style="display:flex;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #22303f">' +
-      '<button type="button" id="bkExp" class="bkbtn">导出数据</button>' +
-      '<button type="button" id="bkImp" class="bkbtn">导入数据</button>' +
-      '</div>' +
-      '<input type="file" id="bkFile" accept=".json,application/json" style="display:none">';
-  }
-
-  function backup() {
-    var txt = JSON.stringify(S, null, 2);
-    var name = 'fatloss-' + new Date().toISOString().slice(0, 10) + '.json';
-    var blob = new Blob([txt], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
-    try { navigator.clipboard.writeText(txt); alert('已导出 ' + name + '，同时已复制到剪贴板。'); }
-    catch (e) { alert('已导出 ' + name); }
-  }
-
-  function restore(file) {
-    var r = new FileReader();
-    r.onload = function () {
-      try {
-        var d = JSON.parse(r.result);
-        if (!d || !d.g || typeof d.target !== 'number') throw new Error('格式不对');
-        S = d; save(); render();
-        alert('导入成功');
-      } catch (e) { alert('导入失败：' + e.message); }
-    };
-    r.readAsText(file);
+      pbLine;
   }
 
   // 只刷新数字，不重绘整页 —— 输入时不会丢焦点
@@ -262,11 +231,6 @@ body{margin:0;background:#0f1115;color:#e8eaed;font-family:-apple-system,"PingFa
     var a = document.getElementById('tgt'), b = document.getElementById('tgtR');
     if (a) a.onchange = function () { S.target = r0(num(this.value, 2517)); save(); renderSum(); };
     if (b) b.onchange = function () { S.restTarget = r0(num(this.value, 2427)); save(); renderSum(); };
-
-    var ex = document.getElementById('bkExp'), im = document.getElementById('bkImp'), fi = document.getElementById('bkFile');
-    if (ex) ex.onclick = function (e) { e.preventDefault(); backup(); };
-    if (im) im.onclick = function (e) { e.preventDefault(); fi.click(); };
-    if (fi) fi.onchange = function () { if (this.files && this.files[0]) restore(this.files[0]); this.value = ''; };
   }
 
   render();
