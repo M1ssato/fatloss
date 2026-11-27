@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>减脂计划</title>
+<meta name="robots" content="noindex,nofollow,noarchive">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icon/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="icon/favicon-32.png">
+<link rel="apple-touch-icon" href="icon/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="减脂">
+<meta name="theme-color" content="#0f1115">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%}
+body{margin:0;background:#0f1115;color:#e8eaed;font-family:-apple-system,"PingFang SC",system-ui,sans-serif;
+  font-size:15px;line-height:1.5;padding-bottom:180px}
+.card{background:#171c25;border:1px solid #232a36;border-radius:12px;padding:10px 12px;margin:14px 14px 0}
+.meal{background:#171c25;border:1px solid #232a36;border-radius:12px;padding:10px 12px;margin:10px 14px 0}
+.mhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.mhead .n{font-size:14px;color:#fff;font-weight:600}
+
+.mhead .k{font-size:15px;color:#ffcf70;font-weight:600;white-space:nowrap}
+.gline{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;color:#c9d1da}
+.gline .lbl{flex:1;min-width:0}
+.gline .mac{font-size:11px;color:#6d7887;display:block}
+.stepper{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.stepper button{width:40px;height:36px;border:0;border-radius:9px;background:#22303f;color:#9fc4ff;font-size:20px;
+  font-weight:700;line-height:1;padding:0}
+.stepper button:active{background:#2b6cff;color:#fff}
+.stepper input{width:66px;height:36px;text-align:center;background:#0f141c;border:1px solid #2a3342;border-radius:9px;
+  color:#fff;font-size:16px;font-weight:600;font-family:inherit;padding:0 2px}
+.stepper .u{color:#7f8a99;font-size:13px;width:12px}
+.small{font-size:12px;color:#7f8a99}
+.half{flex:1}
+.half label{display:block;font-size:12px;color:#7f8a99;margin-bottom:4px}
+.half input{width:100%;background:#0f141c;border:1px solid #2a3342;border-radius:9px;color:#fff;
+  padding:8px 10px;font-size:16px;font-family:inherit}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#0c1720;border-top:1px solid #2b6cff;
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 18px rgba(0,0,0,.5)}
+.tot{display:flex;justify-content:space-between;align-items:baseline;padding:1px 0}
+.tot span{color:#98a3b3;font-size:13px}
+.tot b{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.tot.s b{font-size:13px;font-weight:600}
+.ok{color:#63d68b}.over{color:#ff8a6b}.under{color:#ffcf70}
+.bkbtn{flex:1;height:34px;border:1px solid #2a3342;border-radius:9px;background:#1b2430;color:#9fc4ff;
+  font-size:13px;font-weight:600;font-family:inherit}
+.bkbtn:active{background:#22303f}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="bar"></div>
+<script>
+/* 减脂计划 · 极简版 v4
+   1) 每餐独立；2) 数字可手输，回车/失焦立即生效；3) 底部始终显示全天总计 */
+(function () {
+  var KEY = 'fatloss.simple.v5';
+
+  var FOOD = {
+    chicken100: { name:'即食鸡胸 100 g', kcal:165,  p:21.3 },
+    nuts1:      { name:'坚果 1 袋',      kcal:143,  p:2.0 },
+    rice:       { name:'熟米饭',          kcal:116,  p:2.0 },
+    chicken:    { name:'卤鸡胸',          kcal:165,  p:21.3 },
+    veg:        { name:'黄瓜+上海青',     kcal:50,   p:2.0 },
+    egg:        { name:'卤蛋 1 个',       kcal:70,   p:6.5 },
+    banana:     { name:'香蕉 1 根',       kcal:90,   p:1.1 },
+    pb:         { name:'花生酱',          kcal:613, p:30.6 },
+    powder:     { name:'蛋白粉 1 勺',      kcal:120, p:24.0 }
+  };
+  var MEALS = [
+    { id:'m1', t:'07:30', n:'早饭',       train:true,  items:[['chicken100'],['nuts1'],['powder']] },
+    { id:'m2', t:'11:00', n:'午饭（练前）', train:true,  items:[['rice',418],['chicken',193],['veg'],['egg']] },
+    { id:'m3', t:'14:00', n:'练前',       train:false, items:[['banana']] },
+    { id:'m4', t:'16:00', n:'加餐',       train:true,  items:[['nuts1']] },
+    { id:'m5', t:'18:00', n:'晚饭（练后）', train:true,  items:[['rice',418],['chicken',162],['veg'],['egg'],['pb',10]] }
+  ];
+
+  function defGrams() {
+    var g = {};
+    MEALS.forEach(function (m) {
+      m.items.forEach(function (it, i) { if (it.length > 1) g[m.id + ':' + it[0] + ':' + i] = it[1]; });
+    });
+    return g;
+  }
+  function load() {
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+    if (d && d.g && typeof d.target === 'number') {
+      var g = defGrams(), k;
+      for (k in g) if (typeof d.g[k] !== 'number') d.g[k] = g[k];
+      return d;
+    }
+    return { g: defGrams(), target: 2517, restTarget: 2427 };
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  var S = load();
+  var r0 = Math.round, r1 = function (n) { return Math.round(n * 10) / 10; };
+  var gk = function (m, it, i) { return m.id + ':' + it[0] + ':' + i; };
+
+  function mealTotal(m) {
+    var k = 0, p = 0;
+    m.items.forEach(function (it, i) {
+      var f = FOOD[it[0]];
+      if (it.length > 1) {
+        var g = num(S.g[gk(m, it, i)], it[1]);
+        k += f.kcal * g / 100; p += f.p * g / 100;
+      } else { k += f.kcal; p += f.p; }
+    });
+    return { k: r0(k), p: r1(p) };
+  }
+  function num(v, dflt) { var n = parseFloat(v); return isFinite(n) ? Math.max(0, n) : dflt; }
+  function totals() {
+    var tr = 0, re = 0, p = 0;
+    MEALS.forEach(function (m) {
+      var t = mealTotal(m);
+      tr += t.k; p += t.p;
+      if (m.train) re += t.k;
+    });
+    return { tr: tr, re: re, p: r1(p) };
+  }
+
+  function render() {
+    var h = '<div class="card"><div style="display:flex;gap:10px">' +
+      '<div class="half"><label>训练日目标</label><input id="tgt" type="number" inputmode="numeric" value="' + S.target + '"></div>' +
+      '<div class="half"><label>休息日目标</label><input id="tgtR" type="number" inputmode="numeric" value="' + S.restTarget + '"></div>' +
+      '</div></div>';
+
+    MEALS.forEach(function (m) {
+      var t = mealTotal(m);
+      h += '<div class="meal" data-meal="' + m.id + '"><div class="mhead"><div class="n">' + m.n + '</div>' +
+        '<div class="k">' + t.k + ' kcal</div></div>';
+      m.items.forEach(function (it, i) {
+        var f = FOOD[it[0]];
+        if (it.length > 1) {
+          var key = gk(m, it, i), g = num(S.g[key], it[1]), mac = r0(f.kcal * g / 100), mp = r1(f.p * g / 100);
+          h += '<div class="gline"><div class="lbl">' + f.name +
+            '<span class="mac" data-mac="' + key + '">' + mac + ' kcal ｜ 蛋白 ' + mp + ' g</span></div>' +
+            '<div class="stepper">' +
+            '<button type="button" data-k="' + key + '" data-d="-10">−</button>' +
+            '<input type="text" inputmode="decimal" enterkeyhint="done" data-k="' + key + '" value="' + g + '">' +
+            '<span class="u">g</span>' +
+            '<button type="button" data-k="' + key + '" data-d="10">+</button>' +
+            '</div></div>';
+        } else {
+          h += '<div class="gline"><div class="lbl">' + f.name + '</div><span class="small">' + f.kcal + ' kcal</span></div>';
+        }
+      });
+      h += '</div>';
+    });
+
+    document.getElementById('view').innerHTML = h;
+    renderSum();
+    bind();
+  }
+
+  function renderSum() {
+    var T = totals(), dt = T.tr - S.target, dr = T.re - S.restTarget;
+    function cls(d) { return Math.abs(d) <= 20 ? 'ok' : (d > 0 ? 'over' : 'under'); }
+    document.getElementById('bar').innerHTML =
+      '<div class="tot"><span>一天摄入（训练日）</span><b class="' + cls(dt) + '">' + T.tr + ' / ' + S.target + '</b></div>' +
+      '<div class="tot"><span>一天摄入（休息日）</span><b class="' + cls(dr) + '">' + T.re + ' / ' + S.restTarget + '</b></div>' +
+      '<div class="tot s"><span>差额</span><b class="' + cls(dt) + '">训练 ' + (dt > 0 ? '+' : '') + dt + ' ｜ 休息 ' + (dr > 0 ? '+' : '') + dr + '</b></div>' +
+      '<div class="tot s"><span>蛋白</span><b>' + T.p + ' g（' + (T.p / 90).toFixed(2) + '/kg）' + (T.p < 144 ? ' ⚠ 偏低' : '') + '</b></div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #22303f">' +
+      '<button type="button" id="bkExp" class="bkbtn">导出数据</button>' +
+      '<button type="button" id="bkImp" class="bkbtn">导入数据</button>' +
+      '</div>' +
+      '<input type="file" id="bkFile" accept=".json,application/json" style="display:none">';
+  }
+
+  function backup() {
+    var txt = JSON.stringify(S, null, 2);
+    var name = 'fatloss-' + new Date().toISOString().slice(0, 10) + '.json';
+    var blob = new Blob([txt], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+    try { navigator.clipboard.writeText(txt); alert('已导出 ' + name + '，同时已复制到剪贴板。'); }
+    catch (e) { alert('已导出 ' + name); }
+  }
+
+  function restore(file) {
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var d = JSON.parse(r.result);
+        if (!d || !d.g || typeof d.target !== 'number') throw new Error('格式不对');
+        S = d; save(); render();
+        alert('导入成功');
+      } catch (e) { alert('导入失败：' + e.message); }
+    };
+    r.readAsText(file);
+  }
+
+  // 只刷新数字，不重绘整页 —— 输入时不会丢焦点
+  function refresh() {
+    MEALS.forEach(function (m) {
+      var t = mealTotal(m);
+      var box = document.querySelector('.meal[data-meal="' + m.id + '"] .k');
+      if (box) box.textContent = t.k + ' kcal';
+      m.items.forEach(function (it, i) {
+        if (it.length > 1) {
+          var key = gk(m, it, i), f = FOOD[it[0]], g = num(S.g[key], it[1]);
+          var el = document.querySelector('[data-mac="' + key + '"]');
+          if (el) el.textContent = r0(f.kcal * g / 100) + ' kcal ｜ 蛋白 ' + r1(f.p * g / 100) + ' g';
+        }
+      });
+    });
+    renderSum();
+  }
+
+  function setVal(key, v) {
+    S.g[key] = Math.max(0, Math.min(5000, num(v, 0)));
+    save();
+    var inp = document.querySelector('input[data-k="' + key + '"]');
+    if (inp) inp.value = Math.round(S.g[key]);
+    refresh();
+  }
+
+  function bind() {
+    var btns = document.querySelectorAll('#view button[data-k]');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].onclick = function (e) {
+        e.preventDefault();
+        var k = this.getAttribute('data-k'), d = parseInt(this.getAttribute('data-d'), 10);
+        setVal(k, num(S.g[k], 0) + d);
+      };
+    }
+    var ins = document.querySelectorAll('#view input[data-k]');
+    for (var j = 0; j < ins.length; j++) {
+      var inp = ins[j];
+      // 输入过程中就实时算
+      inp.oninput = function () { setVal(this.getAttribute('data-k'), this.value); };
+      // 回车 / 失焦 / 键盘完成，都再确认一次
+      inp.onchange = function () { setVal(this.getAttribute('data-k'), this.value); this.blur(); };
+      inp.onkeydown = function (e) { if (e.key === 'Enter') { setVal(this.getAttribute('data-k'), this.value); this.blur(); } };
+    }
+    var a = document.getElementById('tgt'), b = document.getElementById('tgtR');
+    if (a) a.onchange = function () { S.target = r0(num(this.value, 2517)); save(); renderSum(); };
+    if (b) b.onchange = function () { S.restTarget = r0(num(this.value, 2427)); save(); renderSum(); };
+
+    var ex = document.getElementById('bkExp'), im = document.getElementById('bkImp'), fi = document.getElementById('bkFile');
+    if (ex) ex.onclick = function (e) { e.preventDefault(); backup(); };
+    if (im) im.onclick = function (e) { e.preventDefault(); fi.click(); };
+    if (fi) fi.onchange = function () { if (this.files && this.files[0]) restore(this.files[0]); this.value = ''; };
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
