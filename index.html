@@ -59,24 +59,27 @@ body{margin:0;background:#0f1115;color:#e8eaed;font-family:-apple-system,"PingFa
    1) 每餐独立；2) 数字可手输，回车/失焦立即生效；3) 底部始终显示全天总计 */
 (function () {
   var KEY = 'fatloss.simple.v5';
+  var DATA_V = 2;   /* 2 = 扣盒重（米饭 −10 g、鸡胸 −18 g）；版本不符时用新默认克数覆盖 */
 
   var FOOD = {
-    chicken100: { name:'即食鸡胸 100 g', kcal:165,  p:21.3 },
-    nuts1:      { name:'坚果 1 袋',      kcal:143,  p:2.0 },
-    rice:       { name:'熟米饭',          kcal:116,  p:2.0 },
-    chicken:    { name:'卤鸡胸',          kcal:165,  p:21.3 },
-    veg:        { name:'黄瓜+上海青',     kcal:50,   p:2.0 },
-    egg:        { name:'卤蛋 1 个',       kcal:70,   p:6.5 },
-    banana:     { name:'香蕉 1 根',       kcal:90,   p:1.1 },
-    pb:         { name:'花生酱',          kcal:613, p:30.6 },
-    powder:     { name:'蛋白粉 1 勺',      kcal:120, p:24.0 }
+    /* kcal / p / f 均为「每 100 g」或「每份（无克数项）」 */
+    chicken100: { name:'即食鸡胸 100 g', kcal:165,  p:21.3, f:3.9 },
+    nuts1:      { name:'坚果 1 袋',      kcal:143,  p:2.0,  f:11.1 },
+    rice:       { name:'熟米饭',          kcal:116,  p:2.0,  f:0.2 },
+    chicken:    { name:'卤鸡胸',          kcal:165,  p:21.3, f:3.0 },
+    veg:        { name:'黄瓜+上海青',     kcal:50,   p:2.0,  f:0.5 },
+    egg:        { name:'卤蛋 1 个',       kcal:70,   p:6.5,  f:5.0 },
+    banana:     { name:'香蕉 1 根',       kcal:90,   p:1.1,  f:0.3 },
+    pb:         { name:'花生酱',          kcal:613,  p:30.6, f:50.0 },
+    powder:     { name:'蛋白粉 1 勺',      kcal:120,  p:24.0, f:4.0 }
   };
+  var FAT_TARGET = 53.9;   /* 0.60 g/kg × 90 kg */
   var MEALS = [
     { id:'m1', t:'07:30', n:'早饭',       train:true,  items:[['chicken100'],['nuts1'],['powder']] },
-    { id:'m2', t:'11:00', n:'午饭（练前）', train:true,  items:[['rice',418],['chicken',193],['veg'],['egg']] },
+    { id:'m2', t:'11:00', n:'午饭（练前）', train:true,  items:[['rice',408],['chicken',175],['veg'],['egg']] },
     { id:'m3', t:'14:00', n:'练前',       train:false, items:[['banana']] },
     { id:'m4', t:'16:00', n:'加餐',       train:true,  items:[['nuts1']] },
-    { id:'m5', t:'18:00', n:'晚饭（练后）', train:true,  items:[['rice',418],['chicken',162],['veg'],['egg'],['pb',10]] }
+    { id:'m5', t:'18:00', n:'晚饭（练后）', train:true,  items:[['rice',408],['chicken',144],['veg'],['egg'],['pb',10]] }
   ];
 
   function defGrams() {
@@ -91,10 +94,15 @@ body{margin:0;background:#0f1115;color:#e8eaed;font-family:-apple-system,"PingFa
     try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
     if (d && d.g && typeof d.target === 'number') {
       var g = defGrams(), k;
+      if (d.ver !== DATA_V) {                 /* 默认值改版：克数全部换成新默认，目标保留 */
+        for (k in g) d.g[k] = g[k];
+        d.ver = DATA_V;
+        try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+      }
       for (k in g) if (typeof d.g[k] !== 'number') d.g[k] = g[k];
       return d;
     }
-    return { g: defGrams(), target: 2517, restTarget: 2427 };
+    return { g: defGrams(), target: 2517, restTarget: 2427, ver: DATA_V };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var S = load();
@@ -102,25 +110,25 @@ body{margin:0;background:#0f1115;color:#e8eaed;font-family:-apple-system,"PingFa
   var gk = function (m, it, i) { return m.id + ':' + it[0] + ':' + i; };
 
   function mealTotal(m) {
-    var k = 0, p = 0;
+    var k = 0, p = 0, ft = 0;
     m.items.forEach(function (it, i) {
       var f = FOOD[it[0]];
       if (it.length > 1) {
         var g = num(S.g[gk(m, it, i)], it[1]);
-        k += f.kcal * g / 100; p += f.p * g / 100;
-      } else { k += f.kcal; p += f.p; }
+        k += f.kcal * g / 100; p += f.p * g / 100; ft += f.f * g / 100;
+      } else { k += f.kcal; p += f.p; ft += f.f; }
     });
-    return { k: r0(k), p: r1(p) };
+    return { k: r0(k), p: r1(p), f: r1(ft) };
   }
   function num(v, dflt) { var n = parseFloat(v); return isFinite(n) ? Math.max(0, n) : dflt; }
   function totals() {
-    var tr = 0, re = 0, p = 0;
+    var tr = 0, re = 0, p = 0, ft = 0;
     MEALS.forEach(function (m) {
       var t = mealTotal(m);
-      tr += t.k; p += t.p;
+      tr += t.k; p += t.p; ft += t.f;
       if (m.train) re += t.k;
     });
-    return { tr: tr, re: re, p: r1(p) };
+    return { tr: tr, re: re, p: r1(p), f: r1(ft) };
   }
 
   function render() {
@@ -136,9 +144,9 @@ body{margin:0;background:#0f1115;color:#e8eaed;font-family:-apple-system,"PingFa
       m.items.forEach(function (it, i) {
         var f = FOOD[it[0]];
         if (it.length > 1) {
-          var key = gk(m, it, i), g = num(S.g[key], it[1]), mac = r0(f.kcal * g / 100), mp = r1(f.p * g / 100);
+          var key = gk(m, it, i), g = num(S.g[key], it[1]), mac = r0(f.kcal * g / 100), mp = r1(f.p * g / 100), mf = r1(f.f * g / 100);
           h += '<div class="gline"><div class="lbl">' + f.name +
-            '<span class="mac" data-mac="' + key + '">' + mac + ' kcal ｜ 蛋白 ' + mp + ' g</span></div>' +
+            '<span class="mac" data-mac="' + key + '">' + mac + ' kcal ｜ 蛋白 ' + mp + ' g ｜ 脂肪 ' + mf + ' g</span></div>' +
             '<div class="stepper">' +
             '<button type="button" data-k="' + key + '" data-d="-10">−</button>' +
             '<input type="text" inputmode="decimal" enterkeyhint="done" data-k="' + key + '" value="' + g + '">' +
@@ -160,11 +168,21 @@ body{margin:0;background:#0f1115;color:#e8eaed;font-family:-apple-system,"PingFa
   function renderSum() {
     var T = totals(), dt = T.tr - S.target, dr = T.re - S.restTarget;
     function cls(d) { return Math.abs(d) <= 20 ? 'ok' : (d > 0 ? 'over' : 'under'); }
+    /* 缺口补齐建议：热量缺 / 脂肪缺，按花生酱 6.13 kcal·0.5 g 脂肪 每克，取更缺的那个 */
+    var needK = Math.max(0, -dt), needF = Math.max(0, FAT_TARGET - T.f);
+    var pbG = Math.max(needK / 6.13, needF / 0.5);
+    var pbLine = pbG >= 1
+      ? '<div class="tot s"><span>补口（花生酱）</span><b class="under">' + Math.round(pbG) + ' g → +' +
+        Math.round(pbG * 6.13) + ' kcal ｜ 脂肪 +' + r1(pbG * 0.5) + ' g</b></div>'
+      : '';
     document.getElementById('bar').innerHTML =
       '<div class="tot"><span>一天摄入（训练日）</span><b class="' + cls(dt) + '">' + T.tr + ' / ' + S.target + '</b></div>' +
       '<div class="tot"><span>一天摄入（休息日）</span><b class="' + cls(dr) + '">' + T.re + ' / ' + S.restTarget + '</b></div>' +
       '<div class="tot s"><span>差额</span><b class="' + cls(dt) + '">训练 ' + (dt > 0 ? '+' : '') + dt + ' ｜ 休息 ' + (dr > 0 ? '+' : '') + dr + '</b></div>' +
       '<div class="tot s"><span>蛋白</span><b>' + T.p + ' g（' + (T.p / 90).toFixed(2) + '/kg）' + (T.p < 144 ? ' ⚠ 偏低' : '') + '</b></div>' +
+      '<div class="tot s"><span>脂肪</span><b class="' + (Math.abs(T.f - FAT_TARGET) <= 4 ? 'ok' : (T.f > FAT_TARGET ? 'over' : 'under')) + '">' +
+        T.f + ' g / ' + FAT_TARGET + ' g</b></div>' +
+      pbLine +
       '<div style="display:flex;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #22303f">' +
       '<button type="button" id="bkExp" class="bkbtn">导出数据</button>' +
       '<button type="button" id="bkImp" class="bkbtn">导入数据</button>' +
@@ -208,7 +226,7 @@ body{margin:0;background:#0f1115;color:#e8eaed;font-family:-apple-system,"PingFa
         if (it.length > 1) {
           var key = gk(m, it, i), f = FOOD[it[0]], g = num(S.g[key], it[1]);
           var el = document.querySelector('[data-mac="' + key + '"]');
-          if (el) el.textContent = r0(f.kcal * g / 100) + ' kcal ｜ 蛋白 ' + r1(f.p * g / 100) + ' g';
+          if (el) el.textContent = r0(f.kcal * g / 100) + ' kcal ｜ 蛋白 ' + r1(f.p * g / 100) + ' g ｜ 脂肪 ' + r1(f.f * g / 100) + ' g';
         }
       });
     });
